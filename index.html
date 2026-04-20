@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>雨量筒互動教學</title>
+  <style>
+    :root {
+      --sky-top: #879ab0;
+      --sky-bottom: #bcc9d8;
+      --panel: rgba(255,255,255,0.88);
+      --ink: #1d2a36;
+      --accent: #265d97;
+      --accent-2: #5ab2ff;
+      --ok: #2f9e44;
+      --warn: #f08c00;
+      --glass: rgba(255,255,255,0.35);
+      --water: linear-gradient(to top, rgba(39, 124, 212, 0.95), rgba(111, 191, 255, 0.92));
+      --shadow: 0 10px 30px rgba(0,0,0,.15);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      color: var(--ink);
+      min-height: 100vh;
+      background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom));
+      overflow-x: hidden;
+    }
+
+    .scene {
+      position: relative;
+      min-height: 100vh;
+      padding: 18px;
+      overflow: hidden;
+    }
+
+    .cloud {
+      position: absolute;
+      top: 30px;
+      width: 220px;
+      height: 70px;
+      background: rgba(255,255,255,0.55);
+      border-radius: 999px;
+      filter: blur(1px);
+      animation: floatCloud 24s linear infinite;
+    }
+    .cloud::before, .cloud::after {
+      content: "";
+      position: absolute;
+      background: inherit;
+      border-radius: 50%;
+    }
+    .cloud::before { width: 90px; height: 90px; left: 28px; top: -28px; }
+    .cloud::after { width: 110px; height: 110px; right: 26px; top: -42px; }
+    .cloud.c1 { left: -120px; top: 42px; animation-duration: 28s; }
+    .cloud.c2 { left: 28%; top: 84px; width: 260px; animation-duration: 36s; opacity: .55; }
+    .cloud.c3 { right: -100px; top: 24px; width: 180px; animation-duration: 25s; opacity: .45; }
+
+    @keyframes floatCloud {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(calc(100vw + 320px)); }
+    }
+
+    .rain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .3s ease;
+    }
+    .rain.active { opacity: 1; }
+    .drop {
+      position: absolute;
+      width: 2px;
+      height: 16px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(210,235,255,.9));
+      border-radius: 999px;
+      animation: rainFall linear infinite;
+    }
+    @keyframes rainFall {
+      from { transform: translateY(-12vh); opacity: 0; }
+      10% { opacity: .8; }
+      to { transform: translateY(110vh); opacity: .1; }
+    }
+
+    .panel {
+      position: relative;
+      z-index: 2;
+      background: var(--panel);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    .topbar {
+      padding: 18px 18px 12px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .title h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.5rem, 2.6vw, 2.4rem);
+      color: #143252;
+    }
+    .title p {
+      margin: 0;
+      line-height: 1.6;
+      font-size: .98rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    button, .chip {
+      border: none;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: .95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease, background .2s ease;
+      box-shadow: 0 4px 12px rgba(0,0,0,.08);
+    }
+    button:hover { transform: translateY(-1px); }
+    .primary { background: var(--accent); color: white; }
+    .secondary { background: white; color: var(--ink); }
+    .highlight { background: #e8f5e9; color: #186032; }
+    .toggle-on { background: #d9ecff; color: #12477e; }
+
+    .main {
+      margin-top: 12px;
+      padding: 16px 16px 20px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: rgba(255,255,255,.82);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.04);
+    }
+    .stat .k { font-size: .85rem; color: #4a5d70; }
+    .stat .v { font-size: 1.25rem; font-weight: 800; margin-top: 4px; }
+
+    .yard {
+      position: relative;
+      min-height: 520px;
+      border-radius: 24px;
+      background:
+        radial-gradient(circle at 50% 10%, rgba(255,255,255,.28), rgba(255,255,255,0) 40%),
+        linear-gradient(to bottom, rgba(255,255,255,.1), rgba(255,255,255,.02) 40%, rgba(124, 150, 112, .08) 40%, rgba(96, 120, 88, .22) 100%);
+      overflow: hidden;
+      padding: 18px 10px 0;
+    }
+
+    .ground {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 110px;
+      background: linear-gradient(to top, rgba(85,100,72,.58), rgba(137,164,120,.28));
+      border-top: 1px solid rgba(255,255,255,.3);
+    }
+
+    .gauges {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(110px, 1fr));
+      gap: 8px;
+      align-items: end;
+      min-height: 460px;
+      padding-bottom: 36px;
+    }
+
+    .gauge-card {
+      text-align: center;
+      position: relative;
+      padding-top: 10px;
+      transition: transform .2s ease;
+    }
+    .gauge-card:hover { transform: translateY(-3px); }
+    .gauge-card.same { filter: drop-shadow(0 0 10px rgba(47, 158, 68, 0.35)); }
+    .gauge-card.dim { opacity: .55; }
+
+    .same-badge {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(47,158,68,.14);
+      color: #1e6a31;
+      font-size: .78rem;
+      font-weight: 700;
+      visibility: hidden;
+    }
+    .gauge-card.same .same-badge { visibility: visible; }
+
+    svg {
+      width: 100%;
+      max-width: 150px;
+      height: 320px;
+      overflow: visible;
+    }
+
+    .label {
+      margin-top: 6px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: #20364d;
+    }
+    .subtitle {
+      font-size: .82rem;
+      color: #4a5d70;
+      line-height: 1.35;
+      min-height: 2.5em;
+      padding: 0 6px;
+    }
+    .readout {
+      margin-top: 6px;
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.76);
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.05);
+      font-size: .85rem;
+      font-weight: 700;
+    }
+
+    .info {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .box {
+      background: rgba(255,255,255,.75);
+      border-radius: 18px;
+      padding: 14px 16px;
+    }
+    .box h3 {
+      margin: 0 0 8px;
+      color: #173a60;
+      font-size: 1.02rem;
+    }
+    .box p, .box li { line-height: 1.7; margin: 0; }
+    .box ul { margin: 0; padding-left: 1.2rem; }
+
+    .legend-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-top: 3px dashed rgba(47,158,68,.75);
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .2s ease;
+    }
+    .legend-line.show { opacity: 1; }
+    .legend-text {
+      position: absolute;
+      right: 10px;
+      top: -24px;
+      background: rgba(47,158,68,.9);
+      color: white;
+      font-size: .78rem;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 4px 8px;
+    }
+
+    .footer-note {
+      margin-top: 10px;
+      text-align: center;
+      font-size: .84rem;
+      color: #284159;
+      opacity: .88;
+    }
+
+    @media (max-width: 1100px) {
+      .topbar { grid-template-columns: 1fr; }
+      .controls { justify-content: flex-start; }
+      .gauges { grid-template-columns: repeat(3, minmax(120px, 1fr)); row-gap: 20px; }
+      .info, .stats { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 700px) {
+      .scene { padding: 10px; }
+      .gauges { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+      .info, .stats { grid-template-columns: 1fr; }
+      .yard { min-height: 760px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+    <div class="rain" id="rainLayer"></div>
+
+    <section class="panel topbar">
+      <div class="title">
+        <h1>下雨天雨量筒互動教學</h1>
+        <p>
+          六種容器一起接雨。<strong>A、C、E</strong> 是「底面積相同的直筒雨量筒」，所以在本教學模型中，
+          它們的水位會同步上升且高度相同；其餘不同形狀的容器，水位則不會一樣。
+        </p>
+      </div>
+      <div class="controls">
+        <button class="primary" id="startBtn">開始下雨</button>
+        <button class="secondary" id="pauseBtn">暫停</button>
+        <button class="secondary" id="resetBtn">重設</button>
+        <button class="secondary" id="rainDownBtn">雨量－</button>
+        <button class="secondary" id="rainUpBtn">雨量＋</button>
+        <button class="highlight" id="groupBtn">顯示相同組</button>
+      </div>
+    </section>
+
+    <section class="panel main">
+      <div class="stats">
+        <div class="stat"><div class="k">目前狀態</div><div class="v" id="statusText">尚未開始</div></div>
+        <div class="stat"><div class="k">累積雨量</div><div class="v" id="rainfallText">0.0 mm</div></div>
+        <div class="stat"><div class="k">雨勢大小</div><div class="v" id="intensityText">中雨</div></div>
+        <div class="stat"><div class="k">教學重點</div><div class="v" id="focusText">觀察水位變化</div></div>
+      </div>
+
+      <div class="yard" id="yard">
+        <div class="legend-line" id="sameLine"><span class="legend-text">A、C、E 水位相同</span></div>
+        <div class="gauges" id="gauges"></div>
+        <div class="ground"></div>
+      </div>
+
+      <div class="info">
+        <div class="box">
+          <h3>操作說明</h3>
+          <ul>
+            <li>按「開始下雨」讓雨量筒同步接雨。</li>
+            <li>按「雨量＋／－」可調整雨勢，水位上升速度也會改變。</li>
+            <li>按「顯示相同組」可高亮 A、C、E，並顯示它們的相同水位線。</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>概念提醒</h3>
+          <p id="conceptText">A、C、E 為底面積相同的直筒雨量筒，因此水位高度會一樣；B、D、F 因形狀不同，水位不會一樣。</p>
+        </div>
+      </div>
+      <div class="footer-note">可直接存成 <strong>index.html</strong> 並上傳至 GitHub Pages 或任何靜態網站空間。</div>
+    </section>
+  </div>
+
+  <script>
+    const gaugeDefs = [
+      {
+        id: 'A',
+        name: '寬直筒',
+        note: '同底面積直筒組',
+        sameGroup: true,
+        bottom: 100,
+        maxHeight: 205,
+        factor: 1,
+        level: 0,
+        svg: ({clipId, waterH}) => `
+          <svg viewBox="0 0 140 320" aria-label="A 寬直筒">
+            <defs>
+              <clipPath id="${clipId}">
+                <path d="M20 45 L120 45 L120 270 L20 270 Z" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#${clipId})">
+              <rect x="20" y="${270-waterH}" width="100" height="${waterH}" fill="url(#waterGrad)" opacity="0.98"></rect>
+              <ellipse cx="70" cy="${270-waterH}" rx="50" ry="7" fill="rgba(207,236,255,.8)"></ellipse>
+            </g>
+            <ellipse cx="70" cy="45" rx="50" ry="9" fill="none" stroke="#3c4c59" stroke-width="3"/>
+            <path d="M20 45 L20 270 M120 45 L120 270" fill="none" stroke="#33424f" stroke-width="3"/>
+            <ellipse cx="70" cy="270" rx="50" ry="9" fill="none" stroke="#33424f" stroke-width="3"/>
+          </svg>`
+      },
+      {
+        id: 'B',
+        name: '寶特瓶型',
+        note: '瓶身曲線不同',
+        sameGroup: false,
+        bottom: 76,
+        maxHeight: 214,
+        factor: 1.38,
+        level: 0,
+        svg: ({clipId, waterH}) => `
+          <svg viewBox="0 0 140 320" aria-label="B 寶特瓶型">
+            <defs>
+              <clipPath id="${clipId}">
+                <path d="M62 20 L78 20 L80 35 L86 43 L88 70 L102 100 L102 236 C102 262 95 274 70 280 C45 274 38 262 38 236 L38 100 L52 70 L54 43 L60 35 Z" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#${clipId})">
+              <rect x="25" y="${282-waterH}" width="90" height="${waterH}" fill="url(#waterGrad)" opacity="0.98"></rect>
+              <ellipse cx="70" cy="${282-waterH}" rx="37" ry="7" fill="rgba(207,236,255,.8)"></ellipse>
+            </g>
+            <path d="M62 20 L78 20 L80 35 L86 43 L88 70 L102 100 L102 236 C102 262 95 274 70 280 C45 274 38 262 38 236 L38 100 L52 70 L54 43 L60 35 Z" fill="none" stroke="#33424f" stroke-width="3"/>
+            <ellipse cx="70" cy="18" rx="10" ry="4" fill="none" stroke="#33424f" stroke-width="3"/>
+            <path d="M57 30 L83 30 M56 37 L84 37" stroke="#33424f" stroke-width="2"/>
+          </svg>`
+      },
+      {
+        id: 'C',
+        name: '窄直筒',
+        note: '同底面積直筒組',
+        sameGroup: true,
+        bottom: 100,
+        maxHeight: 185,
+        factor: 1,
+        level: 0,
+        svg: ({clipId, waterH}) => `
+          <svg viewBox="0 0 140 320" aria-label="C 窄直筒">
+            <defs>
+              <clipPath id="${clipId}">
+                <path d="M35 70 L105 70 L105 270 L35 270 Z" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#${clipId})">
+              <rect x="35" y="${270-waterH}" width="70" height="${waterH}" fill="url(#waterGrad)" opacity="0.98"></rect>
+              <ellipse cx="70" cy="${270-waterH}" rx="35" ry="7" fill="rgba(207,236,255,.8)"></ellipse>
+            </g>
+            <ellipse cx="70" cy="70" rx="35" ry="7" fill="none" stroke="#33424f" stroke-width="3"/>
+            <path d="M35 70 L35 270 M105 70 L105 270" fill="none" stroke="#33424f" stroke-width="3"/>
+            <ellipse cx="70" cy="270" rx="35" ry="7" fill="none" stroke="#33424f" stroke-width="3"/>
+          </svg>`
+      },
+      {
+        id: 'D',
+        name: '上寬下窄杯',
+        note: '杯口較寬',
+        sameGroup: false,
+        bottom: 84,
+        maxHeight: 205,
+        factor: 0.74,
+        level: 0,
+        svg: ({clipId, waterH}) => `
+          <svg viewBox="0 0 140 320" aria-label="D 上寬下窄杯">
+            <defs>
+              <clipPath id="${clipId}">
+                <path d="M20 55 L120 55 L105 270 L35 270 Z" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#${clipId})">
+              <rect x="18" y="${270-waterH}" width="104" height="${waterH}" fill="url(#waterGrad)" opacity="0.98"></rect>
+              <ellipse cx="70" cy="${270-waterH}" rx="41" ry="7" fill="rgba(207,236,255,.8)"></ellipse>
+            </g>
+            <ellipse cx="70" cy="55" rx="50" ry="9" fill="none" stroke="#33424f" stroke-width="3"/>
+            <path d="M20 55 L35 270 M120 55 L105 270" fill="none" stroke="#33424f" stroke-width="3"/>
+            <ellipse cx="70" cy="270" rx="35" ry="7" fill="none" stroke="#33424f" stroke-width="3"/>
+            <path d="M40 245 L100 245 M38 232 L102 232 M36 219 L104 219 M34 206 L106 206" stroke="rgba(51,66,79,.35)" stroke-width="2"/>
+          </svg>`
+      },
+      {
+        id: 'E',
+        name: '細高直筒',
+        note: '同底面積直筒組',
+        sameGroup: true,
+        bottom: 100,
+        maxHeight: 230,
+        factor: 1,
+        level: 0,
+        svg: ({clipId, waterH}) => `
+          <svg viewBox="0 0 140 320" aria-label="E 細高直筒">
+            <defs>
+              <clipPath id="${clipId}">
+                <path d="M43 30 L97 30 L97 270 L43 270 Z" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#${clipId})">
+              <rect x="43" y="${270-waterH}" width="54" height="${waterH}" fill="url(#waterGrad)" opacity="0.98"></rect>
+              <ellipse cx="70" cy="${270-waterH}" rx="27" ry="6" fill="rgba(207,236,255,.82)"></ellipse>
+            </g>
+            <ellipse cx="70" cy="30" rx="27" ry="6" fill="none" stroke="#33424f" stroke-width="3"/>
+            <path d="M43 30 L43 270 M97 30 L97 270" fill="none" stroke="#33424f" stroke-width="3"/>
+            <ellipse cx="70" cy="270" rx="27" ry="6" fill="none" stroke="#33424f" stroke-width="3"/>
+          </svg>`
+      },
+      {
+        id: 'F',
+        name: '漏斗型容器',
+        note: '上寬下更窄',
+        sameGroup: false,
+        bottom: 60,
+        maxHeight: 212,
+        factor: 0.58,
+        level: 0,
+        svg: ({clipId, waterH}) => `
+          <svg viewBox="0 0 140 320" aria-label="F 漏斗型容器">
+            <defs>
+              <clipPath id="${clipId}">
+                <path d="M16 42 L124 42 L86 270 L54 270 Z" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#${clipId})">
+              <rect x="12" y="${270-waterH}" width="116" height="${waterH}" fill="url(#waterGrad)" opacity="0.98"></rect>
+              <ellipse cx="70" cy="${270-waterH}" rx="31" ry="6" fill="rgba(207,236,255,.8)"></ellipse>
+            </g>
+            <ellipse cx="70" cy="42" rx="54" ry="9" fill="none" stroke="#33424f" stroke-width="3"/>
+            <path d="M16 42 L54 270 M124 42 L86 270" fill="none" stroke="#33424f" stroke-width="3"/>
+            <ellipse cx="70" cy="270" rx="16" ry="4" fill="none" stroke="#33424f" stroke-width="3"/>
+          </svg>`
+      }
+    ];
+
+    const gaugesEl = document.getElementById('gauges');
+    const sameLine = document.getElementById('sameLine');
+    const rainLayer = document.getElementById('rainLayer');
+    const statusText = document.getElementById('statusText');
+    const rainfallText = document.getElementById('rainfallText');
+    const intensityText = document.getElementById('intensityText');
+    const focusText = document.getElementById('focusText');
+    const conceptText = document.getElementById('conceptText');
+
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const rainDownBtn = document.getElementById('rainDownBtn');
+    const rainUpBtn = document.getElementById('rainUpBtn');
+    const groupBtn = document.getElementById('groupBtn');
+
+    let isRaining = false;
+    let showGroup = false;
+    let animationId = null;
+    let lastTime = null;
+    let rainfallMM = 0;
+    let intensityIndex = 1;
+
+    const intensities = [
+      { label: '小雨', rate: 4 },
+      { label: '中雨', rate: 8 },
+      { label: '大雨', rate: 14 }
+    ];
+
+    function createRain() {
+      rainLayer.innerHTML = '';
+      for (let i = 0; i < 120; i++) {
+        const d = document.createElement('div');
+        d.className = 'drop';
+        d.style.left = `${Math.random() * 100}%`;
+        d.style.top = `${Math.random() * 100 - 100}%`;
+        d.style.animationDuration = `${0.8 + Math.random() * 0.9}s`;
+        d.style.animationDelay = `${Math.random() * 1.2}s`;
+        d.style.opacity = `${0.35 + Math.random() * 0.55}`;
+        rainLayer.appendChild(d);
+      }
+    }
+
+    function waterHeight(gauge) {
+      const computed = gauge.level * gauge.factor;
+      return Math.max(0, Math.min(gauge.maxHeight, computed));
+    }
+
+    function renderGauges() {
+      gaugesEl.innerHTML = `
+        <svg width="0" height="0" style="position:absolute">
+          <defs>
+            <linearGradient id="waterGrad" x1="0" x2="0" y1="1" y2="0">
+              <stop offset="0%" stop-color="rgba(39,124,212,0.98)"/>
+              <stop offset="100%" stop-color="rgba(111,191,255,0.92)"/>
+            </linearGradient>
+          </defs>
+        </svg>`;
+
+      gaugeDefs.forEach((gauge, idx) => {
+        const h = waterHeight(gauge);
+        const card = document.createElement('div');
+        card.className = 'gauge-card';
+        if (showGroup && gauge.sameGroup) card.classList.add('same');
+        if (showGroup && !gauge.sameGroup) card.classList.add('dim');
+
+        card.innerHTML = `
+          <div class="same-badge">相同組</div>
+          ${gauge.svg({ clipId: `clip-${gauge.id}`, waterH: h })}
+          <div class="label">${gauge.id}</div>
+          <div class="subtitle">${gauge.name}<br>${gauge.note}</div>
+          <div class="readout">水位 ${h.toFixed(1)} px</div>
+        `;
+        gaugesEl.appendChild(card);
+      });
+
+      updateSameLine();
+    }
+
+    function updateSameLine() {
+      if (!showGroup) {
+        sameLine.classList.remove('show');
+        return;
+      }
+      const sameGauge = gaugeDefs.find(g => g.id === 'A');
+      const lineY = 18 + (320 - 50) - waterHeight(sameGauge);
+      sameLine.style.top = `${lineY}px`;
+      sameLine.classList.add('show');
+    }
+
+    function updateTexts() {
+      rainfallText.textContent = `${rainfallMM.toFixed(1)} mm`;
+      intensityText.textContent = intensities[intensityIndex].label;
+      if (!isRaining && rainfallMM === 0) statusText.textContent = '尚未開始';
+      else if (!isRaining) statusText.textContent = '已暫停';
+      else statusText.textContent = '正在下雨';
+
+      focusText.textContent = showGroup ? '比較 A、C、E' : '觀察水位變化';
+      conceptText.textContent = showGroup
+        ? 'A、C、E 被高亮顯示。它們在這個教學模型中屬於底面積相同的直筒雨量筒，所以水位相同。'
+        : 'A、C、E 為底面積相同的直筒雨量筒，因此水位高度會一樣；B、D、F 因形狀不同，水位不會一樣。';
+
+      groupBtn.classList.toggle('toggle-on', showGroup);
+    }
+
+    function tick(ts) {
+      if (!lastTime) lastTime = ts;
+      const dt = Math.min(0.05, (ts - lastTime) / 1000);
+      lastTime = ts;
+
+      if (isRaining) {
+        const rate = intensities[intensityIndex].rate;
+        rainfallMM += rate * dt;
+        gaugeDefs.forEach(g => {
+          if (g.sameGroup) {
+            g.level += rate * dt * 2.6;
+          } else {
+            g.level += rate * dt * 2.6 * g.factor;
+          }
+          g.level = Math.min(g.level, 230);
+        });
+        renderGauges();
+        updateTexts();
+      }
+      animationId = requestAnimationFrame(tick);
+    }
+
+    function startRain() {
+      isRaining = true;
+      rainLayer.classList.add('active');
+      updateTexts();
+    }
+
+    function pauseRain() {
+      isRaining = false;
+      rainLayer.classList.remove('active');
+      updateTexts();
+    }
+
+    function resetAll() {
+      isRaining = false;
+      rainfallMM = 0;
+      lastTime = null;
+      gaugeDefs.forEach(g => g.level = 0);
+      rainLayer.classList.remove('active');
+      renderGauges();
+      updateTexts();
+    }
+
+    startBtn.addEventListener('click', startRain);
+    pauseBtn.addEventListener('click', pauseRain);
+    resetBtn.addEventListener('click', resetAll);
+    rainUpBtn.addEventListener('click', () => {
+      intensityIndex = Math.min(intensities.length - 1, intensityIndex + 1);
+      updateTexts();
+    });
+    rainDownBtn.addEventListener('click', () => {
+      intensityIndex = Math.max(0, intensityIndex - 1);
+      updateTexts();
+    });
+    groupBtn.addEventListener('click', () => {
+      showGroup = !showGroup;
+      renderGauges();
+      updateTexts();
+    });
+
+    createRain();
+    renderGauges();
+    updateTexts();
+    animationId = requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
